@@ -15,12 +15,15 @@ st.title("ECG beat triage")
 st.caption("Finds each heartbeat, labels it normal / supraventricular / ventricular / fusion / other, and flags beats for human review. Trained on MIT-BIH.")
 
 @st.cache_resource
+def _read(path, mtime):  # keyed on mtime, so a changed file is re-read and a missing file is never cached
+    return json.loads(Path(path).read_text())
 def load(name):
     p = SITE / name
-    return json.loads(p.read_text()) if p.exists() else None
+    return _read(str(p), p.stat().st_mtime) if p.exists() else None
 model, demos, metrics = load("model.json"), load("demo.json"), load("metrics.json")
 if model is None:
     st.error("`site/model.json` not found. Train once (GitHub Actions → **Train model**, or `python train.py`), commit `site/*.json`, and redeploy.")
+    st.code(f"Looking in: {SITE.resolve()}\nFolder exists: {SITE.exists()}\nContents: {sorted(p.name for p in SITE.iterdir()) if SITE.exists() else 'n/a'}\nApp folder contents: {sorted(p.name for p in Path(__file__).parent.iterdir())}")
     st.stop()
 
 with st.sidebar:
