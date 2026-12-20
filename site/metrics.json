@@ -151,5 +151,455 @@
     "Q": 0.0
    }
   }
- ]
+ ],
+ "summary": {
+  "accuracy": 0.77049543204411,
+  "balanced_accuracy": 0.4185979779164798,
+  "macro_precision": 0.34210038941059323,
+  "macro_recall": 0.4185979779164798,
+  "macro_f1": 0.35437601188113255,
+  "weighted_f1": 0.8291741539228223,
+  "mcc": 0.3938274818183578,
+  "recall": {
+   "N": 0.7884589304281,
+   "S": 0.1839956450734894,
+   "V": 0.9298136645962732,
+   "F": 0.19072164948453607,
+   "Q": 0.0
+  },
+  "precision": {
+   "N": 0.9738958065776984,
+   "S": 0.09952885747938751,
+   "V": 0.6240100041684035,
+   "F": 0.013067278827476603,
+   "Q": 0.0
+  },
+  "auroc_macro_ovr": 0.7110564655944731
+ },
+ "calibration": {
+  "ece": 0.13824284845107698,
+  "bins": [
+   {
+    "lo": 0.2,
+    "hi": 0.28,
+    "n": 1,
+    "confidence": 0.2666364312171936,
+    "accuracy": 1.0
+   },
+   {
+    "lo": 0.28,
+    "hi": 0.36,
+    "n": 41,
+    "confidence": 0.3405962884426117,
+    "accuracy": 0.24390243902439024
+   },
+   {
+    "lo": 0.36,
+    "hi": 0.44,
+    "n": 224,
+    "confidence": 0.40664610266685486,
+    "accuracy": 0.33482142857142855
+   },
+   {
+    "lo": 0.44,
+    "hi": 0.52,
+    "n": 991,
+    "confidence": 0.49257969856262207,
+    "accuracy": 0.4238143289606458
+   },
+   {
+    "lo": 0.52,
+    "hi": 0.6000000000000001,
+    "n": 2022,
+    "confidence": 0.5595964193344116,
+    "accuracy": 0.4678536102868447
+   },
+   {
+    "lo": 0.6000000000000001,
+    "hi": 0.6799999999999999,
+    "n": 2220,
+    "confidence": 0.640826940536499,
+    "accuracy": 0.5013513513513513
+   },
+   {
+    "lo": 0.6799999999999999,
+    "hi": 0.76,
+    "n": 2415,
+    "confidence": 0.7203191518783569,
+    "accuracy": 0.5345755693581781
+   },
+   {
+    "lo": 0.76,
+    "hi": 0.8400000000000001,
+    "n": 2914,
+    "confidence": 0.8014973402023315,
+    "accuracy": 0.5967741935483871
+   },
+   {
+    "lo": 0.8400000000000001,
+    "hi": 0.9199999999999999,
+    "n": 4283,
+    "confidence": 0.8834930658340454,
+    "accuracy": 0.6696240952603315
+   },
+   {
+    "lo": 0.9199999999999999,
+    "hi": 1.0,
+    "n": 34583,
+    "confidence": 0.9874976873397827,
+    "accuracy": 0.8624468669577539
+   }
+  ]
+ },
+ "threshold_sweep": [
+  {
+   "threshold": 0.5,
+   "flagged_fraction": 0.2850243490159778,
+   "abnormal_caught": 0.8345561261922231,
+   "normal_flagged": 0.21730482347090999,
+   "flag_precision": 0.3212369387178763
+  },
+  {
+   "threshold": 0.6,
+   "flagged_fraction": 0.30878979353644304,
+   "abnormal_caught": 0.8501467351430667,
+   "normal_flagged": 0.2420776637584196,
+   "flag_precision": 0.3020527859237537
+  },
+  {
+   "threshold": 0.7,
+   "flagged_fraction": 0.33790799694128065,
+   "abnormal_caught": 0.8681217901687455,
+   "normal_flagged": 0.27256905203200577,
+   "flag_precision": 0.2818604097189138
+  },
+  {
+   "threshold": 0.8,
+   "flagged_fraction": 0.3743510282931541,
+   "abnormal_caught": 0.8870139398385913,
+   "normal_flagged": 0.31117490167713935,
+   "flag_precision": 0.259958071278826
+  },
+  {
+   "threshold": 0.9,
+   "flagged_fraction": 0.432889282408339,
+   "abnormal_caught": 0.9119589141599413,
+   "normal_flagged": 0.3738528999593147,
+   "flag_precision": 0.231126812941614
+  }
+ ],
+ "baselines": [
+  {
+   "name": "Always predict Normal",
+   "description": "Majority-class rule; shows why accuracy is misleading",
+   "summary": {
+    "accuracy": 0.8902885660240673,
+    "balanced_accuracy": 0.2,
+    "macro_precision": 0.17805771320481345,
+    "macro_recall": 0.2,
+    "macro_f1": 0.18839209674672117,
+    "weighted_f1": 0.8386166483145286,
+    "mcc": 0.0,
+    "recall": {
+     "N": 1.0,
+     "S": 0.0,
+     "V": 0.0,
+     "F": 0.0,
+     "Q": 0.0
+    },
+    "precision": {
+     "N": 0.8902885660240673,
+     "S": 0.0,
+     "V": 0.0,
+     "F": 0.0,
+     "Q": 0.0
+    }
+   },
+   "robustness": [
+    {
+     "snr_db": null,
+     "macro_f1": 0.18839209674672117
+    },
+    {
+     "snr_db": 24,
+     "macro_f1": 0.18839209674672117
+    },
+    {
+     "snr_db": 18,
+     "macro_f1": 0.18839209674672117
+    },
+    {
+     "snr_db": 12,
+     "macro_f1": 0.18839209674672117
+    },
+    {
+     "snr_db": 6,
+     "macro_f1": 0.18839209674672117
+    }
+   ]
+  },
+  {
+   "name": "Logistic regression, RR intervals only",
+   "description": "4 rhythm features, no waveform shape",
+   "summary": {
+    "accuracy": 0.642391435585785,
+    "balanced_accuracy": 0.45996756815813306,
+    "macro_precision": 0.30638820644525133,
+    "macro_recall": 0.45996756815813306,
+    "macro_f1": 0.29721199141030524,
+    "weighted_f1": 0.7432097187422042,
+    "mcc": 0.300471640607074,
+    "recall": {
+     "N": 0.6569549297048054,
+     "S": 0.06096897114861187,
+     "V": 0.8105590062111802,
+     "F": 0.3427835051546392,
+     "Q": 0.42857142857142855
+    },
+    "precision": {
+     "N": 0.9865585010692102,
+     "S": 0.04759881002974926,
+     "V": 0.47282608695652173,
+     "F": 0.024525170569795317,
+     "Q": 0.0004324636009802508
+    }
+   },
+   "robustness": [
+    {
+     "snr_db": null,
+     "macro_f1": 0.29721199141030524
+    },
+    {
+     "snr_db": 24,
+     "macro_f1": 0.29721199141030524
+    },
+    {
+     "snr_db": 18,
+     "macro_f1": 0.29721199141030524
+    },
+    {
+     "snr_db": 12,
+     "macro_f1": 0.29721199141030524
+    },
+    {
+     "snr_db": 6,
+     "macro_f1": 0.29721199141030524
+    }
+   ]
+  },
+  {
+   "name": "Logistic regression, all features",
+   "description": "Linear model on the same 112 features",
+   "summary": {
+    "accuracy": 0.7577977220590011,
+    "balanced_accuracy": 0.5565852979006981,
+    "macro_precision": 0.4024995418222027,
+    "macro_recall": 0.5565852979006981,
+    "macro_f1": 0.42662192340471455,
+    "weighted_f1": 0.8258524776616805,
+    "mcc": 0.451741344910099,
+    "recall": {
+     "N": 0.7520907734731703,
+     "S": 0.7245508982035929,
+     "V": 0.8990683229813664,
+     "F": 0.4072164948453608,
+     "Q": 0.0
+    },
+    "precision": {
+     "N": 0.9867149042168317,
+     "S": 0.41908060453400503,
+     "V": 0.5863884950374721,
+     "F": 0.020313705322705065,
+     "Q": 0.0
+    }
+   },
+   "robustness": [
+    {
+     "snr_db": null,
+     "macro_f1": 0.42662192340471455
+    },
+    {
+     "snr_db": 24,
+     "macro_f1": 0.42474906404677365
+    },
+    {
+     "snr_db": 18,
+     "macro_f1": 0.4209505955947838
+    },
+    {
+     "snr_db": 12,
+     "macro_f1": 0.3995539167543122
+    },
+    {
+     "snr_db": 6,
+     "macro_f1": 0.34383934973543295
+    }
+   ]
+  }
+ ],
+ "params": {
+  "model": "MLP 112-64-32-5, ReLU, dropout 0.2 after layer 1",
+  "trainable_parameters": 9477,
+  "optimizer": "Adam",
+  "learning_rate": 0.001,
+  "weight_decay": 0.0001,
+  "epochs": 25,
+  "batch_size": 256,
+  "steps_per_epoch": 597,
+  "loss": "cross-entropy, class weights = sqrt(max_count / count)",
+  "batch_sampling": "50% natural + 50% class-balanced",
+  "seed": 0,
+  "input_features": 112,
+  "beat_window": "90 samples before + 126 after R peak at 360 Hz (0.25 s / 0.35 s), every 2nd sample",
+  "rr_features": "previous RR, next RR, previous/local-mean, next/local-mean",
+  "preprocessing": "baseline removal: cascaded moving averages 0.2 s then 0.6 s; per-beat median/peak scaling",
+  "noise_augmentation": "DS1 trained on clean + two noisy copies (random SNR 6-24 dB, 12 dB); wander + muscle artefact",
+  "review_threshold": 0.7,
+  "classes": "AAMI EC57 N,S,V,F,Q",
+  "lead": "MLII"
+ },
+ "data": {
+  "source": "MIT-BIH Arrhythmia Database (PhysioNet) via wfdb",
+  "train_records": [
+   101,
+   106,
+   108,
+   109,
+   112,
+   114,
+   115,
+   116,
+   118,
+   119,
+   122,
+   124,
+   201,
+   203,
+   205,
+   207,
+   208,
+   209,
+   215,
+   220,
+   223,
+   230
+  ],
+  "test_records": [
+   100,
+   103,
+   105,
+   111,
+   113,
+   117,
+   121,
+   123,
+   200,
+   202,
+   210,
+   212,
+   213,
+   214,
+   219,
+   221,
+   222,
+   228,
+   231,
+   232,
+   233,
+   234
+  ],
+  "excluded_records": [
+   102,
+   104,
+   107,
+   217
+  ],
+  "train_beats_incl_augmentation": 153015,
+  "test_beats": 49694,
+  "mapping": "N: N,L,R,e,j; S: A,a,J,S; V: V,E; F: F; Q: /,f,Q"
+ },
+ "training_loss": [
+  0.20848,
+  0.04824,
+  0.03533,
+  0.0274,
+  0.02351,
+  0.02017,
+  0.01853,
+  0.01641,
+  0.01508,
+  0.01408,
+  0.01299,
+  0.0127,
+  0.01215,
+  0.01185,
+  0.01132,
+  0.01088,
+  0.01029,
+  0.01064,
+  0.0103,
+  0.01008,
+  0.01005,
+  0.00957,
+  0.00988,
+  0.00932,
+  0.00904
+ ],
+ "leakage_demo": {
+  "model": "Logistic regression (class-balanced), all features",
+  "random_beat_split": {
+   "accuracy": 0.8734657398212512,
+   "balanced_accuracy": 0.7073069415762291,
+   "macro_precision": 0.4562189550159661,
+   "macro_recall": 0.7073069415762291,
+   "macro_f1": 0.4991781341806972,
+   "weighted_f1": 0.9062579882738729,
+   "mcc": 0.6151058470517877,
+   "recall": {
+    "N": 0.8717692512656542,
+    "S": 0.8820992092020129,
+    "V": 0.8923601249644987,
+    "F": 0.8903061224489796,
+    "Q": 0.0
+   },
+   "precision": {
+    "N": 0.9955876759224039,
+    "S": 0.4385275196568978,
+    "V": 0.7589371980676328,
+    "F": 0.08804238143289607,
+    "Q": 0.0
+   }
+  },
+  "inter_patient": {
+   "accuracy": 0.7349780657624663,
+   "balanced_accuracy": 0.5509791984214559,
+   "macro_precision": 0.389838808153688,
+   "macro_recall": 0.5509791984214559,
+   "macro_f1": 0.41083258973463066,
+   "weighted_f1": 0.8089481609803914,
+   "mcc": 0.42692193457197286,
+   "recall": {
+    "N": 0.7287193164865965,
+    "S": 0.6804572672836146,
+    "V": 0.8869565217391304,
+    "F": 0.4587628865979381,
+    "Q": 0.0
+   },
+   "precision": {
+    "N": 0.9857518498134898,
+    "S": 0.3819126183929117,
+    "V": 0.5606595995288575,
+    "F": 0.020869973033180913,
+    "Q": 0.0
+   }
+  }
+ },
+ "run": {
+  "trained_at_utc": "2026-12-20T06:51:13+00:00",
+  "seconds": 254,
+  "torch": "2.16.0+cpu",
+  "sklearn": "1.10.0",
+  "numpy": "2.4.4",
+  "wfdb": "6.3.0"
+ }
 }
