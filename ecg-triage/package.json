@@ -1,0 +1,14 @@
+{
+  "name": "ecg-beat-triage",
+  "version": "1.0.0",
+  "description": "Research demo: ECG beat detection and triage (MIT-BIH). Not a diagnostic tool.",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "analyze": "node cli.js",
+    "train": "pip install -r requirements-train.txt && python train.py"
+  }
+}

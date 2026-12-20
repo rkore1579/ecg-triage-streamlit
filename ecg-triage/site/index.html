@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ECG Beat Triage — research demo</title>
+<meta name="claude:search" content="Research demo that finds heartbeats in an ECG recording, classifies each as normal, supraventricular, ventricular, fusion or other, and flags beats for human review. Upload CSV or WFDB or pick an MIT-BIH record. ECG paper-style waveform with highlighted abnormal beats. Not a diagnostic tool.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef2f3;--ink:#13242b;--mute:#52656d;--card:#fff;--line:#cfd9dc;--accent:#0b6e6e;--paper:#fffafa;--grid:#f3c6c6;--grid2:#f9e0e0;--trace:#1a1a1f;--raw:#b9c3c7;--warn:#fff1d6;--warnln:#c98a00;
+--N:#2a8f6a;--S:#c27c00;--V:#d0342c;--F:#7a4fd0;--Q:#5a6b78;font-family:"Public Sans",system-ui,-apple-system,"Segoe UI",sans-serif;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e171b;--ink:#e3eef1;--mute:#9bb0b8;--card:#16232a;--line:#2b3d46;--accent:#5fc4c0;--paper:#1b1517;--grid:#4a2a2f;--grid2:#2c1b1f;--trace:#f1f1f4;--raw:#4a565c;--warn:#3a2d10;--warnln:#e0a83a}}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);line-height:1.5}
+.wrap{max-width:1100px;margin:0 auto;padding:0 16px 40px}
+.notice{background:var(--warn);border:2px solid var(--warnln);border-radius:8px;padding:12px 16px;margin:16px 0;font-weight:600}
+h1{font-size:clamp(1.8rem,4vw,2.8rem);font-weight:800;margin:.2em 0 .1em;letter-spacing:-.02em}
+h2{font-size:1.1rem;margin:28px 0 8px}p.lead{color:var(--mute);margin:0 0 12px;max-width:68ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0}
+.bar label{display:flex;flex-direction:column;font-size:.8rem;color:var(--mute);gap:3px}
+select,input,button{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 10px}
+button{cursor:pointer;background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.plot{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px}
+canvas{width:100%;height:300px;display:block;cursor:crosshair}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:.85rem;margin:8px 0}
+.dot{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+input[type=range]{width:100%;padding:0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem;font-variant-numeric:tabular-nums}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line);text-align:right}th:first-child,td:first-child{text-align:left}
+tr.rev td{background:color-mix(in srgb,var(--warnln) 12%,transparent)}tr.sel td{outline:2px solid var(--accent)}
+.stat{display:flex;flex-wrap:wrap;gap:22px;margin:6px 0}.stat b{font-size:1.6rem;display:block;line-height:1.1}.stat span{font-size:.8rem;color:var(--mute)}
+.pbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin:2px 0 6px}.pbar i{display:block;height:100%}
+.flag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.78rem;font-weight:600;background:var(--warnln);color:#1b1200}.ok{background:var(--line);color:var(--ink)}
+.cm td{text-align:center}.tbl{max-height:340px;overflow:auto}
+footer{margin-top:30px;font-size:.85rem;color:var(--mute)}#msg{color:var(--V);font-weight:600}
+</style>
+</head>
+<body><div class="wrap">
+<div class="notice" role="note">Research demo only. This is not a diagnostic tool or medical device and must not be used for medical decisions. It highlights beats a human should look at; it does not tell anyone what is wrong with a heart. All processing happens in your browser; nothing is uploaded.</div>
+<h1>ECG beat triage</h1>
+<p class="lead">Finds each heartbeat, labels it normal, supraventricular, ventricular, fusion or other, and marks the ones that need a person's eyes. Trained on the MIT-BIH Arrhythmia Database.</p>
+
+<div class="bar">
+ <label>Demo record <select id="demo"></select></label>
+ <label>Or upload CSV, or WFDB (.hea + .dat) <input id="file" type="file" multiple accept=".csv,.txt,.hea,.dat"></label>
+ <label>Sampling rate (Hz, CSV) <input id="fs" type="number" value="360" min="50" max="2000" style="width:100px"></label>
+ <label>Add test noise <select id="noise"><option value="0">None</option><option value="24">24 dB SNR</option><option value="18">18 dB</option><option value="12">12 dB</option><option value="6">6 dB (severe)</option></select></label>
+ <label>Review threshold <select id="thr"><option>0.5</option><option>0.6</option><option selected>0.7</option><option>0.8</option><option>0.9</option></select></label>
+</div>
+<div id="msg" role="alert"></div>
+
+<div class="plot"><canvas id="cv" aria-label="ECG waveform with highlighted beats" role="img"></canvas></div>
+<input type="range" id="pan" min="0" max="0" value="0" aria-label="Scroll through recording">
+<div class="legend" id="legend"></div>
+<div class="stat" id="stat"></div>
+
+<div class="grid">
+ <div class="card"><h2 style="margin-top:0">Selected beat</h2><div id="detail">Click a beat on the waveform or in the list.</div></div>
+ <div class="card tbl"><table id="beats"><thead><tr><th>Time</th><th>Class</th><th>Conf.</th><th>Truth</th><th>Review</th></tr></thead><tbody></tbody></table></div>
+</div>
+
+<h2>How well does it work?</h2>
+<p class="lead">Measured on patients the model never saw (MIT-BIH DS2, inter-patient split). Class imbalance is handled with weighted loss and class-balanced batches, so macro-F1 and per-class scores matter more than accuracy.</p>
+<div id="metrics" class="grid"></div>
+<footer>Research demo. Single lead, one database, softmax confidence is not a calibrated probability. Source and method are in the repository README. Data: Moody &amp; Mark, MIT-BIH Arrhythmia Database, PhysioNet.</footer>
+</div>
+<script src="dsp.js"></script>
+<script>
+const{FS,PRE,POST}=ECGDSP,CL=["N","S","V","F","Q"];
+const NAME={N:"Normal",S:"Supraventricular",V:"Ventricular",F:"Fusion",Q:"Other"};
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const $=id=>document.getElementById(id);
+let model=null,demos=[],base=null,S=null,sel=-1;
+$("legend").innerHTML=CL.map(c=>`<span><i class="dot" style="background:var(--${c})"></i>${c} ${NAME[c]}</span>`).join("")+`<span>Dashed outline = needs review</span>`;
+
+const{ma,detrend,resample,addNoise,detect,feats,forward:fwd}=ECGDSP;const forward=x=>fwd(model,x);
+/* ---- analysis ---- */
+function analyse(){if(!base||!model)return;
+ const raw=addNoise(base.x,+$("noise").value),y=detrend(raw),pk=detect(y),{X,keep}=feats(y,pk),thr=+$("thr").value;
+ const beats=X.map((f,k)=>{const p=forward(f),c=p.indexOf(Math.max(...p)),conf=p[c];
+  const i=pk[keep[k]];let truth="";if(base.truth){let d=1e9;for(const t of base.truth){const dd=Math.abs(t.i-i);if(dd<d&&dd<=36){d=dd;truth=t.c}}}
+  return{i,t:i/FS,cls:CL[c],conf,p,truth,review:c!==0||conf<thr}});
+ S={raw,y,beats,pk};sel=-1;$("pan").max=Math.max(0,Math.ceil(y.length/FS-10));$("pan").value=0;render()}
+
+function render(){if(!S)return;const B=S.beats,fl=B.filter(b=>b.review).length;
+ const cnt=Object.fromEntries(CL.map(c=>[c,B.filter(b=>b.cls===c).length]));
+ const hr=S.pk.length>1?60*FS*(S.pk.length-1)/(S.pk[S.pk.length-1]-S.pk[0]):0;
+ $("stat").innerHTML=`<div><b>${B.length}</b><span>beats found (${hr.toFixed(0)} per min avg)</span></div><div><b>${fl}</b><span>need human review</span></div>`+CL.map(c=>`<div><b style="color:var(--${c})">${cnt[c]}</b><span>${NAME[c]}</span></div>`).join("");
+ $("beats").tBodies[0].innerHTML=B.map((b,k)=>`<tr data-k="${k}" class="${b.review?"rev":""} ${k===sel?"sel":""}" tabindex="0"><td>${b.t.toFixed(2)} s</td><td style="color:var(--${b.cls});font-weight:600">${b.cls}</td><td>${(b.conf*100).toFixed(0)}%</td><td>${b.truth||"–"}</td><td>${b.review?'<span class="flag">review</span>':'<span class="flag ok">ok</span>'}</td></tr>`).join("");
+ draw();detail()}
+
+function draw(){const cv=$("cv"),dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;const g=cv.getContext("2d");g.scale(dpr,dpr);
+ const t0=+$("pan").value,win=10,s0=Math.floor(t0*FS),s1=Math.min(S.y.length,s0+win*FS),px=i=>(i-s0)/(win*FS)*W;
+ g.strokeStyle=css("--grid2");g.lineWidth=1;for(let t=Math.ceil(t0/.04)*.04;t<t0+win;t+=.04){const x=px(t*FS);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+ for(let y=0;y<H;y+=H/20){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ g.strokeStyle=css("--grid");for(let t=Math.ceil(t0/.2)*.2;t<t0+win;t+=.2){const x=px(t*FS);g.beginPath();g.moveTo(x,0);g.lineTo(x,H);g.stroke()}
+ for(let y=0;y<H;y+=H/4){g.beginPath();g.moveTo(0,y);g.lineTo(W,y);g.stroke()}
+ const seg=S.y.slice(s0,s1),srt=[...seg].map(Math.abs).sort((a,b)=>a-b),sc=(H*.38)/((srt[Math.floor(srt.length*.995)]||1)*1.1),mid=H/2,py=v=>mid-v*sc;
+ S.beats.forEach((b,k)=>{if(b.i<s0-FS||b.i>s1+FS)return;const a=px(b.i-.25*FS),c=px(b.i+.35*FS),col=css("--"+b.cls);
+  if(b.cls!=="N"||b.review){g.fillStyle=col+"33";g.fillRect(a,0,c-a,H)}
+  if(b.review){g.setLineDash([5,4]);g.strokeStyle=css("--warnln");g.lineWidth=2;g.strokeRect(a,2,c-a,H-4);g.setLineDash([])}
+  if(k===sel){g.strokeStyle=css("--accent");g.lineWidth=3;g.strokeRect(a,1,c-a,H-2)}
+  g.fillStyle=col;g.font="700 13px Public Sans,sans-serif";g.fillText(b.cls+" "+(b.conf*100|0)+"%",a+4,16)});
+ let m=0;{const r=[...S.raw.slice(s0,s1)].sort((a,b)=>a-b);m=r[r.length>>1]||0}
+ g.lineWidth=1;g.strokeStyle=css("--raw");g.beginPath();for(let i=s0;i<s1;i++){const x=px(i),y=py((S.raw[i]-m)*1);i===s0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke();
+ g.lineWidth=1.6;g.strokeStyle=css("--trace");g.beginPath();for(let i=s0;i<s1;i++){const x=px(i),y=py(S.y[i]);i===s0?g.moveTo(x,y):g.lineTo(x,y)}g.stroke();
+ g.fillStyle=css("--mute");g.font="11px Public Sans,sans-serif";g.fillText("Dark line: baseline-corrected. Pale line: raw input. Grid: 0.2 s",8,H-8)}
+
+function detail(){const el=$("detail");if(sel<0){el.textContent="Click a beat on the waveform or in the list.";return}
+ const b=S.beats[sel];el.innerHTML=`<p><b style="color:var(--${b.cls})">${NAME[b.cls]}</b> at ${b.t.toFixed(2)} s, confidence ${(b.conf*100).toFixed(0)}% ${b.review?'<span class="flag">needs human review</span>':'<span class="flag ok">no review flag</span>'}</p>`+
+ CL.map((c,k)=>`<div>${NAME[c]} ${(b.p[k]*100).toFixed(1)}%<div class="pbar"><i style="width:${b.p[k]*100}%;background:var(--${c})"></i></div></div>`).join("")+
+ `<p style="color:var(--mute);font-size:.85rem">${b.review?(b.cls!=="N"?"Flagged because the model predicts a non-normal class.":"Flagged because the model is not confident enough.")+" A clinician should look at this beat.":"Predicted normal with confidence above the threshold."}${b.truth?` Database annotation: ${b.truth}.`:""}</p>`}
+
+/* ---- inputs ---- */
+const msg=t=>$("msg").textContent=t||"";
+function setSignal(name,x,fs,truth){if(x.length<FS*3){msg("Need at least 3 seconds of signal.");return}msg("");const r=resample(x,fs);
+ base={name,x:r,truth:fs===FS?truth:null};analyse()}
+function parseCSV(txt,fs,name){const rows=txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>l.split(/[,;\t]/));
+ let col=rows[0].length>1?1:0,hdr=rows[0].some(v=>isNaN(parseFloat(v)));
+ if(hdr){const k=rows[0].findIndex(h=>/mlii|ecg|lead|v5|v1|signal/i.test(h));if(k>=0)col=k;rows.shift()}
+ const x=rows.map(r=>parseFloat(r[col])).filter(v=>!isNaN(v));setSignal(name,x,fs)}
+function parseWFDB(hea,dat){const L=hea.split(/\r?\n/).filter(l=>l.trim()&&!l.startsWith("#")),h=L[0].trim().split(/\s+/),ns=+h[1],fs=parseFloat(h[2]);
+ const sig=L.slice(1,1+ns).map(l=>{const f=l.trim().split(/\s+/);return{fmt:parseInt(f[1]),gain:parseFloat(f[2])||200,zero:f[4]!==undefined&&!isNaN(+f[4])?+f[4]:0,name:f[f.length-1]}});
+ const ch=Math.max(0,sig.findIndex(s=>/mlii|ii|ecg/i.test(s.name))),fmt=sig[0].fmt,u=new Uint8Array(dat),x=[];
+ if(fmt===212){const sx=(a,b)=>[a>=2048?a-4096:a,b>=2048?b-4096:b];
+  for(let i=0;i<u.length-2;i+=3){const[a,b]=sx(u[i]|((u[i+1]&15)<<8),u[i+2]|((u[i+1]&240)<<4));if(ns===1)x.push(a,b);else x.push(ch===0?a:b)}}
+ else if(fmt===16){const v=new DataView(dat);for(let i=0;i+1<u.length;i+=2*ns)x.push(v.getInt16(i+2*ch,true))}
+ else throw new Error("Unsupported WFDB format "+fmt+" (use 212 or 16)");
+ const s=sig[ch];return{x:x.map(v=>(v-s.zero)/s.gain),fs}}
+$("file").onchange=async e=>{const fl=[...e.target.files];if(!fl.length)return;try{
+ const hea=fl.find(f=>/\.hea$/i.test(f.name)),dat=fl.find(f=>/\.dat$/i.test(f.name));
+ if(hea&&dat){const r=parseWFDB(await hea.text(),await dat.arrayBuffer());setSignal(hea.name.replace(/\.hea$/i,""),r.x,r.fs)}
+ else if(fl[0]&&/\.(hea|dat)$/i.test(fl[0].name)){msg("Select both the .hea and .dat file together.")}
+ else parseCSV(await fl[0].text(),+$("fs").value,fl[0].name)}catch(err){msg("Could not read file: "+err.message)}};
+$("demo").onchange=()=>{const d=demos[+$("demo").value];if(d)setSignal(d.name,d.signal,d.fs,d.truth)};
+["noise","thr"].forEach(i=>$(i).onchange=analyse);$("pan").oninput=()=>S&&draw();addEventListener("resize",()=>S&&draw());
+$("cv").onclick=e=>{if(!S)return;const r=$("cv").getBoundingClientRect(),i=+$("pan").value*FS+(e.clientX-r.left)/r.width*10*FS;let k=-1,d=1e9;S.beats.forEach((b,j)=>{if(Math.abs(b.i-i)<d){d=Math.abs(b.i-i);k=j}});if(d<.4*FS){sel=k;render()}};
+$("beats").onclick=e=>{const tr=e.target.closest("tr[data-k]");if(!tr)return;sel=+tr.dataset.k;$("pan").value=Math.max(0,Math.min(+$("pan").max,S.beats[sel].t-5));render()};
+
+/* ---- metrics ---- */
+function showMetrics(m){const pc=v=>(v*100).toFixed(1)+"%",R=m.report;
+ $("metrics").innerHTML=`<div class="card"><h2 style="margin-top:0">Per class</h2><table><tr><th>Class</th><th>Precision</th><th>Recall</th><th>F1</th><th>Test beats</th></tr>${m.classes.map(c=>`<tr><td style="color:var(--${c});font-weight:600">${c} ${NAME[c]}</td><td>${pc(R[c].precision)}</td><td>${pc(R[c].recall)}</td><td>${pc(R[c]["f1-score"])}</td><td>${R[c].support}</td></tr>`).join("")}</table>
+ <p>Macro-F1 <b>${pc(m.macro_f1)}</b>, accuracy ${pc(m.accuracy)}. The review flag catches <b>${pc(m.abnormal_caught_by_flag)}</b> of truly abnormal beats while flagging ${pc(m.flagged_fraction)} of all beats.</p>
+ <p style="color:var(--mute);font-size:.85rem">Training beats per class: ${m.classes.map(c=>c+" "+m.train_counts[c]).join(", ")}. Imbalance handled with weighted loss and class-balanced batches.</p></div>
+ <div class="card"><h2 style="margin-top:0">Confusion matrix (rows true, columns predicted)</h2><table class="cm"><tr><th></th>${m.classes.map(c=>`<th>${c}</th>`).join("")}</tr>${m.confusion.map((r,i)=>{const s=r.reduce((a,b)=>a+b,0)||1;return`<tr><th>${m.classes[i]}</th>${r.map((v,j)=>`<td style="background:color-mix(in srgb,var(--accent) ${Math.round(v/s*70)}%,transparent)">${v}</td>`).join("")}</tr>`}).join("")}</table></div>
+ <div class="card" style="grid-column:1/-1"><h2 style="margin-top:0">Robustness to baseline wander and muscle artefact</h2><table><tr><th>Added noise (SNR)</th><th>Macro-F1</th>${m.classes.map(c=>`<th>${c} recall</th>`).join("")}</tr>${m.robustness.map(r=>`<tr><td>${r.snr_db?r.snr_db+" dB":"Clean"}</td><td>${pc(r.macro_f1)}</td>${m.classes.map(c=>`<td>${pc(r.recall[c])}</td>`).join("")}</tr>`).join("")}</table><p style="color:var(--mute);font-size:.85rem">Noise is half low-frequency wander, half high-frequency muscle-like noise. Use "Add test noise" above to see the effect on any waveform.</p></div>`}
+
+(async()=>{try{
+ const j=u=>fetch(u).then(r=>{if(!r.ok)throw new Error(u);return r.json()});
+ [model,demos]=await Promise.all([j("model.json"),j("demo.json")]);
+ $("demo").innerHTML=demos.map((d,i)=>`<option value="${i}">${d.name}: ${d.note}</option>`).join("");
+ j("metrics.json").then(showMetrics).catch(()=>{});$("demo").onchange()
+}catch(e){msg("Model files not found. Run train.py (or the GitHub Actions workflow) to generate model.json, metrics.json and demo.json.")}})();
+</script>
+</body></html>
