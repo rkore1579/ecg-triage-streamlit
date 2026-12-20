@@ -15,12 +15,15 @@ st.title("ECG beat triage")
 st.caption("Finds each heartbeat, labels it normal / supraventricular / ventricular / fusion / other, and flags beats for human review. Trained on MIT-BIH.")
 
 @st.cache_resource
+def _read(path, mtime):  # keyed on mtime, so a changed file is re-read and a missing file is never cached
+    return json.loads(Path(path).read_text())
 def load(name):
     p = SITE / name
-    return json.loads(p.read_text()) if p.exists() else None
+    return _read(str(p), p.stat().st_mtime) if p.exists() else None
 model, demos, metrics = load("model.json"), load("demo.json"), load("metrics.json")
 if model is None:
     st.error("`site/model.json` not found. Train once (GitHub Actions → **Train model**, or `python train.py`), commit `site/*.json`, and redeploy.")
+    st.code(f"Looking in: {SITE.resolve()}\nFolder exists: {SITE.exists()}\nContents: {sorted(p.name for p in SITE.iterdir()) if SITE.exists() else 'n/a'}\nApp folder contents: {sorted(p.name for p in Path(__file__).parent.iterdir())}")
     st.stop()
 
 with st.sidebar:
@@ -106,17 +109,77 @@ with tab1:
 with tab2:
     if not metrics: st.info("No metrics.json yet. Run the training workflow.")
     else:
-        st.write(f"Inter-patient split (train DS1 / test DS2). Macro-F1 **{metrics['macro_f1']:.1%}**, accuracy {metrics['accuracy']:.1%}. "
-                 f"The review flag catches **{metrics['abnormal_caught_by_flag']:.1%}** of truly abnormal beats while flagging {metrics['flagged_fraction']:.1%} of all beats.")
-        cls = metrics["classes"]
-        st.subheader("Per-class precision / recall")
-        st.dataframe(pd.DataFrame(metrics["report"]).T.rename(columns={"f1-score": "f1"}).style.format({"precision": "{:.1%}", "recall": "{:.1%}", "f1": "{:.1%}", "support": "{:.0f}"}), width="stretch")
-        st.subheader("Confusion matrix (rows true, columns predicted)")
-        cm = np.array(metrics["confusion"]); st.plotly_chart(go.Figure(go.Heatmap(z=cm / np.maximum(cm.sum(1, keepdims=True), 1), x=cls, y=cls, text=cm, texttemplate="%{text}", colorscale="Teal", zmin=0, zmax=1, showscale=False)).update_layout(height=380, yaxis=dict(autorange="reversed")), width="stretch")
+        M, pc, cls = metrics, (lambda v: "–" if v is None else f"{v:.1%}"), metrics["classes"]
+        S = M.get("summary", {})
+        st.caption(f"{M['split']}. Test = patients the model never saw. Accuracy alone is misleading here because ~90% of beats are normal.")
+        st.info("**Evaluation protocol.** Inter-patient split (de Chazal et al.): the model is trained on DS1 patients and tested on DS2 patients it has never seen. "
+                "Splitting beats randomly would put the same patient's beats in both sets and give fake near-perfect scores (see the leakage demo below). "
+                "Headline numbers are minority-class recall and precision, not overall accuracy.")
+        rc, pcn = S.get("recall", {}), S.get("precision", {}); c = st.columns(5)
+        for col, (lab, v) in zip(c, [("Ventricular (V) recall", rc.get("V")), ("Ventricular (V) precision", pcn.get("V")), ("Supraventricular (S) recall", rc.get("S")), ("Supraventricular (S) precision", pcn.get("S")), ("Macro-F1 (all 5 classes)", S.get("macro_f1", M.get("macro_f1")))]):
+            col.metric(lab, "–" if v is None else f"{v:.1%}")
+        c = st.columns(5)
+        for col, (lab, key) in zip(c, [("Balanced accuracy", "balanced_accuracy"), ("MCC", "mcc"), ("AUROC (macro)", "auroc_macro_ovr"), ("Fusion (F) recall", None), ("Overall accuracy (not the headline)", "accuracy")]):
+            v = rc.get("F") if key is None else S.get(key, M.get(key)); col.metric(lab, "–" if v is None else (f"{v:.3f}" if key == "mcc" else f"{v:.1%}"))
+        st.write(f"Review flag (non-normal **or** confidence < {M['threshold']}): catches **{pc(M['abnormal_caught_by_flag'])}** of truly abnormal beats and flags {pc(M['flagged_fraction'])} of all beats.")
+
+        st.subheader("Model vs. baselines")
+        rows = [{"Model": "This model (MLP)", **{k: S.get(k) for k in ("accuracy", "balanced_accuracy", "macro_f1", "mcc")}, "V recall": S.get("recall", {}).get("V"), "S recall": S.get("recall", {}).get("S"),
+                 "Macro-F1 @12 dB noise": next((r["macro_f1"] for r in M["robustness"] if r["snr_db"] == 12), None)}]
+        for bl in M.get("baselines", []):
+            rows.append({"Model": bl["name"], **{k: bl["summary"].get(k) for k in ("accuracy", "balanced_accuracy", "macro_f1", "mcc")}, "V recall": bl["summary"]["recall"].get("V"), "S recall": bl["summary"]["recall"].get("S"),
+                         "Macro-F1 @12 dB noise": next((r["macro_f1"] for r in bl["robustness"] if r["snr_db"] == 12), None)})
+        bdf = pd.DataFrame(rows).set_index("Model"); st.dataframe(bdf.style.format({c: "{:.3f}" if c == "mcc" else "{:.1%}" for c in bdf.columns}), width="stretch")
+        if len(rows) > 1: st.caption("Baselines: " + "; ".join(f"**{b['name']}** ({b['description']})" for b in M["baselines"]) + ". A model that does not clearly beat these is not adding value.")
+
+        ld = M.get("leakage_demo")
+        if ld:
+            st.subheader("The trap: why the split matters")
+            lk = pd.DataFrame({"Random beat split (same patients in train and test: leaky)": ld["random_beat_split"], "Inter-patient split (DS1 train, DS2 test: honest)": ld["inter_patient"]}).T
+            lk = pd.DataFrame({"Accuracy": lk["accuracy"], "Macro-F1": lk["macro_f1"], "V recall": [x["V"] for x in lk["recall"]], "S recall": [x["S"] for x in lk["recall"]]})
+            st.dataframe(lk.style.format("{:.1%}"), width="stretch"); st.caption(f"Same model ({ld['model']}), same features, same data; only the split differs. The gap is leakage, not skill.")
+
+        l, r = st.columns(2)
+        with l:
+            st.subheader("Per-class precision / recall")
+            st.dataframe(pd.DataFrame(M["report"]).T.rename(columns={"f1-score": "f1"}).style.format({"precision": "{:.1%}", "recall": "{:.1%}", "f1": "{:.1%}", "support": "{:.0f}"}), width="stretch")
+        with r:
+            st.subheader("Confusion matrix")
+            cm = np.array(M["confusion"]); st.plotly_chart(go.Figure(go.Heatmap(z=cm / np.maximum(cm.sum(1, keepdims=True), 1), x=cls, y=cls, text=cm, texttemplate="%{text}", colorscale="Teal", zmin=0, zmax=1, showscale=False))
+                .update_layout(height=300, margin=dict(t=10, b=10), xaxis_title="predicted", yaxis=dict(title="true", autorange="reversed")), width="stretch")
+
         st.subheader("Robustness to baseline wander + muscle artefact")
-        st.dataframe(pd.DataFrame([{"SNR": "clean" if r["snr_db"] is None else f"{r['snr_db']} dB", "macro-F1": r["macro_f1"], **{f"{k} recall": v for k, v in r["recall"].items()}} for r in metrics["robustness"]]).set_index("SNR").style.format("{:.1%}"), width="stretch")
-        st.caption(f"Class imbalance — training beats: {metrics['train_counts']}. Handled with sqrt-inverse-frequency loss weights and class-balanced batches; macro-F1 is the headline metric. Evaluation uses annotated beat positions to isolate the classifier.")
+        rb = pd.DataFrame([{"SNR": "clean" if x["snr_db"] is None else f"{x['snr_db']} dB", "This model macro-F1": x["macro_f1"], **{f"{k} recall": v for k, v in x["recall"].items()},
+                            **{b["name"] + " (F1)": b["robustness"][i]["macro_f1"] for b in M.get("baselines", [])}} for i, x in enumerate(M["robustness"])]).set_index("SNR")
+        st.dataframe(rb.style.format("{:.1%}"), width="stretch")
+
+        l, r = st.columns(2)
+        with l:
+            st.subheader("Confidence calibration")
+            cal = M.get("calibration")
+            if cal:
+                bn = pd.DataFrame(cal["bins"]); f2 = go.Figure(); f2.add_scatter(x=[0, 1], y=[0, 1], line=dict(dash="dash", color="#999"), name="perfect")
+                f2.add_scatter(x=bn.confidence, y=bn.accuracy, mode="lines+markers", name="model", marker=dict(size=np.clip(bn.n ** .35, 5, 22)))
+                st.plotly_chart(f2.update_layout(height=300, margin=dict(t=10, b=10), xaxis_title="mean confidence", yaxis_title="actual accuracy"), width="stretch")
+                st.caption(f"Expected calibration error {cal['ece']:.1%}. Softmax confidence is a score, not a calibrated probability.")
+        with r:
+            st.subheader("Review-threshold trade-off")
+            ts = M.get("threshold_sweep")
+            if ts:
+                td = pd.DataFrame(ts).set_index("threshold"); td.columns = ["Beats flagged", "Abnormal caught", "Normal wrongly flagged", "Flag precision"]
+                st.dataframe(td.style.format("{:.1%}"), width="stretch")
+
+        st.subheader("Parameters and data")
+        l, r = st.columns(2)
+        with l: st.markdown("**Model and training**"); st.dataframe(pd.Series({k: str(v) for k, v in M.get("params", {}).items()}, name="value").to_frame(), width="stretch")
+        with r:
+            st.markdown("**Class counts**"); st.dataframe(pd.DataFrame({"train (DS1, clean)": M["train_counts"], "test (DS2)": M["test_counts"]}), width="stretch")
+            d = M.get("data", {}); st.markdown(f"Source: {d.get('source', 'MIT-BIH')}. Train records: {d.get('train_records')}. Test records: {d.get('test_records')}. Excluded (paced): {d.get('excluded_records')}. Label mapping: {d.get('mapping')}.")
+            run = M.get("run", {}); st.markdown("**Run:** " + ", ".join(f"{k} {v}" for k, v in run.items()))
+        if M.get("training_loss"): st.markdown("**Training loss per epoch**"); st.line_chart(pd.Series(M["training_loss"], name="loss"), height=180)
+        st.caption("Per-class and robustness figures use annotated beat positions to isolate the classifier; the live detector is not evaluated separately.")
 with tab3:
+    st.markdown("**Live app:** https://ecg-triage-app-kvmzhs8bc8bzavcq8naoct.streamlit.app/")
     st.markdown("""**Pipeline:** baseline removal → derivative-energy QRS detector → beat window + RR features → small MLP (numpy inference).
 **Review flag:** predicted non-normal *or* confidence below the threshold.
 **Limitations:** single lead, one database, softmax confidence is not calibrated, rare classes (S, F) are weakest, the detector is simple and can miss beats in heavy noise.

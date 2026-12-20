@@ -1,5 +1,7 @@
 # ECG Beat Triage (research demo)
 
+**Live demo:** https://ecg-triage-app-kvmzhs8bc8bzavcq8naoct.streamlit.app/
+
 > **Not a medical device. Not for diagnosis or treatment decisions.** It ranks beats for a human to look at; it never replaces a clinician.
 
 Detects heartbeats in an ECG segment, classifies each into AAMI classes (N normal, S supraventricular, V ventricular, F fusion, Q other), highlights abnormal stretches on the waveform, and shows a confidence plus a **needs human review** flag (non-N prediction *or* confidence < 0.70). Inference runs entirely in the browser, so nothing is uploaded.
@@ -43,3 +45,9 @@ npm test               # signal-processing tests
 2. https://share.streamlit.io → New app → pick this repo, branch `main`, main file `streamlit_app.py` → Deploy. It installs `requirements.txt` automatically (training deps live in `requirements-train.txt`).
 3. Local: `pip install -r requirements.txt && streamlit run streamlit_app.py`.
 4. Optional Ollama summaries work only when Ollama is reachable (local run), not on Streamlit Cloud.
+
+## Metrics reported (`site/metrics.json`, shown in the app's "Model performance" tab)
+Macro/weighted F1, balanced accuracy, MCC, macro AUROC, per-class precision/recall, confusion matrix, noise robustness (clean/24/18/12/6 dB), calibration (ECE + reliability curve), review-threshold trade-off, **three baselines** (always-Normal; logistic regression on RR intervals only; logistic regression on all features), full hyperparameters, data splits/record lists, training-loss curve, and run info (library versions, seconds, timestamp).
+
+## Evaluation protocol (avoiding the leakage trap)
+Beats from one patient look alike, so a random beat-level split puts the same patient in train and test and gives fake near-perfect accuracy. This project uses the **inter-patient DS1/DS2 split** (22 train patients, 22 different test patients) and reports **minority-class recall and precision (V, S)** as headline metrics rather than overall accuracy. The app's "Model performance" tab includes a **leakage demo** (same model, random vs inter-patient split) so the inflation is visible. Also reported: per-class precision/recall, confusion matrix, class-imbalance handling (sqrt-inverse-frequency loss weights + class-balanced batches), calibration (ECE + reliability curve), and robustness to baseline wander and muscle artefact.
